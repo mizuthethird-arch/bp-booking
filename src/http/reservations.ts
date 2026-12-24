@@ -10,6 +10,7 @@ import type {
 import { normalizePhone } from '../domain/contact.js';
 import { noStore, refusal, refuse, requireBody } from './body.js';
 import { requireCsrf, type CsrfOptions } from './csrf.js';
+import { retryOnDeadlock } from './deadlock.js';
 import { requireVenue } from './own-venue.js';
 
 export interface ReservationRouteDeps {
@@ -102,12 +103,13 @@ export function registerReservationRoutes(app: Express, deps: ReservationRouteDe
     noStore,
     deps.writeLimit,
     requireBody(webInput, 'Send name, phone, party_size (1 to 8), starts_at and privacy_accepted'),
-    (req, res, next) =>
+    retryOnDeadlock((req, res, next) =>
       idempotent(pool, 'reservations', async (_req, tx) => {
         const result = await reservations.request(tx, res.locals['input'] as WebReservation);
         if (typeof result === 'string') return refusal(REFUSALS[result].status, result, REFUSALS[result].message);
         return { status: 201, body: result };
       })(req, res, next),
+    ),
   );
 
   app.get('/api/v1/reservations', ...staff, async (req, res) => {
@@ -121,12 +123,13 @@ export function registerReservationRoutes(app: Express, deps: ReservationRouteDe
     ...staff,
     csrf,
     requireBody(manualInput, 'Send name, party_size, starts_at and source'),
-    (req, res, next) =>
+    retryOnDeadlock((req, res, next) =>
       idempotent(pool, 'reservations-manual', async (_req, tx) => {
         const result = await reservations.writeDown(tx, res.locals['input'] as ManualReservation);
         if (typeof result === 'string') return refusal(REFUSALS[result].status, result, REFUSALS[result].message);
         return { status: 201, body: result };
       })(req, res, next),
+    ),
   );
 
   app.patch(

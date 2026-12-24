@@ -58,7 +58,7 @@ export async function listReservations(
   to: Date,
 ): Promise<ReservationRow[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT ${COLUMNS} FROM reservations WHERE venue_id = ? AND starts_at >= ? AND starts_at < ? ORDER BY starts_at, created_at`,
+    `SELECT ${COLUMNS} FROM reservations WHERE venue_id = ? AND starts_at >= ? AND starts_at < ? ORDER BY starts_at, name`,
     [venueId, from, to],
   );
   return rows.map(toReservation);

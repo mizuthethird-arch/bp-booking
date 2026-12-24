@@ -3,6 +3,7 @@ import type { Express, RequestHandler } from 'express';
 import { z } from 'zod';
 import type { RsvpsService } from '../application/rsvps.service.js';
 import { noStore, refusal, refuse, requireBody } from './body.js';
+import { retryOnDeadlock } from './deadlock.js';
 import { requireVenue } from './own-venue.js';
 
 export interface RsvpRouteDeps {
@@ -43,14 +44,14 @@ export function registerRsvpRoutes(
     noStore,
     writeLimit,
     requireBody(rsvpInput, 'Send name and party_size (1 to 8)'),
-    (req, res, next) => {
+    retryOnDeadlock((req, res, next) => {
       const eventId = String(req.params['id']);
       return idempotent(pool, `rsvp:${eventId}`.slice(0, 100), async (_req, tx) => {
         const result = await rsvps.signUp(tx, eventId, res.locals['input'] as z.infer<typeof rsvpInput>);
         if (typeof result === 'string') return refusal(REFUSALS[result].status, result, REFUSALS[result].message);
         return { status: 201, body: result };
       })(req, res, next);
-    },
+    }),
   );
 
   app.delete('/api/v1/events/:id/rsvp/:rsvpId', noStore, writeLimit, async (req, res) => {
