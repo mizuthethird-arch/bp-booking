@@ -17,9 +17,13 @@ Only the SHA-256 of a token is stored, so a lost code cannot be printed again: c
 - Confirming, moving or cancelling a request sends an SMS through bp-notify, tried up to five times.
 - `reservation.created` is published for the requests of the web only, because it alerts the staff.
 
+`GET /reservations/week?date=` answers the seven days of the week of a date, Monday first, without phones and notes.
+
 ## Event sign-ups
 
 An event of bp-content with `rsvp_enabled` takes names until its capacity is full or it starts. The id of the sign-up is what takes it back.
+
+`GET /events/{id}/rsvps?format=csv` downloads the guests as a file for a spreadsheet: name, people and when they answered.
 
 ## Waitlist
 

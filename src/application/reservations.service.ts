@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createOutbox, withTransaction, type DbPool } from '@barpraza/service-kit';
 import type { PoolConnection } from 'mysql2/promise';
 import { fits, STAY_MS } from '../domain/capacity.js';
-import { businessDate, businessDay, madridClock } from '../domain/clock.js';
+import { businessDate, businessDay, madridClock, weekOf } from '../domain/clock.js';
 import { isOpenAt, slotsOf } from '../domain/opening.js';
 import { lockName } from '../infrastructure/locks.js';
 import type { SendMessage } from '../infrastructure/notify-client.js';
@@ -62,6 +62,15 @@ const toBody = (row: ReservationRow) => ({
   source: row.source,
   created_at: row.created_at.toISOString(),
 });
+
+const totalsOf = (rows: ReservationRow[]) => {
+  const coming = rows.filter(({ status }) => status !== 'cancelled' && status !== 'no_show');
+  return {
+    count: coming.length,
+    pending: coming.filter(({ status }) => status === 'pending').length,
+    people: coming.reduce((sum, { party_size }) => sum + party_size, 0),
+  };
+};
 
 export function createReservationsService(deps: ReservationsDeps) {
   const { pool, venueId, readRules, capacity } = deps;
@@ -132,18 +141,36 @@ export function createReservationsService(deps: ReservationsDeps) {
     async day(date: string) {
       const { from, to } = businessDay(date);
       const rows = await listReservations(pool, venueId, from, to);
-      const coming = rows.filter(({ status }) => status !== 'cancelled' && status !== 'no_show');
       const { seated, no_show } = await countArrivals(pool, venueId, new Date(now().getTime() - NO_SHOW_DAYS * DAY_MS));
       return {
         date,
-        count: coming.length,
-        pending: coming.filter(({ status }) => status === 'pending').length,
-        people: coming.reduce((sum, { party_size }) => sum + party_size, 0),
+        ...totalsOf(rows),
         capacity,
         no_show_pct: no_show === 0 ? 0 : Math.round((no_show * 100) / (seated + no_show)),
         waiting: await countWaiting(pool, venueId),
         items: rows.map(toBody),
       };
+    },
+
+    /** The business days of a week, without the phones and the notes. */
+    async week(date: string) {
+      const dates = weekOf(date);
+      const readDay = async (day: string) => {
+        const { from, to } = businessDay(day);
+        const rows = await listReservations(pool, venueId, from, to);
+        return {
+          date: day,
+          ...totalsOf(rows),
+          items: rows.map(({ id, status, name, party_size, starts_at }) => ({
+            id,
+            status,
+            name,
+            party_size,
+            starts_at: starts_at.toISOString(),
+          })),
+        };
+      };
+      return { from: dates[0], to: dates[6], capacity, days: await Promise.all(dates.map(readDay)) };
     },
 
     async change(id: string, change: ReservationChange) {

@@ -173,7 +173,7 @@ settings:
 
 overrides:
   mysql2: 3.25.0
-  '@barpraza/contracts': 0.80.0
+  '@barpraza/contracts': 0.81.0
   cross-spawn@>=7.0.0 <7.1.1: '>=7.1.1'
   glob@>=9.0.0 <=14.0.1: '>=14.0.2'
   minimatch@>=7.0.0 <11.0.1: '>=11.0.1'
@@ -183,11 +183,11 @@ importers:
   .:
     dependencies:
       '@barpraza/contracts':
-        specifier: 0.80.0
-        version: 0.80.0
+        specifier: 0.81.0
+        version: 0.81.0
       '@barpraza/service-kit':
-        specifier: 0.12.2
-        version: 0.12.2(@types/node@26.6.6)
+        specifier: 0.12.3
+        version: 0.12.3(@types/node@26.6.6)
       express:
         specifier: 5.3.0
         version: 5.3.0
@@ -205,8 +205,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@barpraza/testing':
-        specifier: 0.5.64
-        version: 0.5.64(@types/node@26.6.6)(bare-buffer@3.7.3)
+        specifier: 0.5.65
+        version: 0.5.65(@types/node@26.6.6)(bare-buffer@3.7.3)
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0)
@@ -272,19 +272,15 @@ packages:
   '@balena/dockerignore@1.0.2':
     resolution: {integrity: sha512-wMue2Sy4GAVTk6Ic4tJVcnfdau+gx2EnG7S+uAEe+TWJFqE4YoWN4/H8MSLj4eYJKxGg26lZwboEniNiNwZQ6Q==}
 
-  '@barpraza/contracts@0.80.0':
-    resolution: {integrity: sha512-zBwe3ycNWzwMV7p4rdRyWdbN6ey7JgZvcPkX/dtYYcYvXXspZuISZfvwyGxXKpSdgx+KpLT2b6GSrgRn8oq1mA==}
+  '@barpraza/contracts@0.81.0':
+    resolution: {integrity: sha512-xSQaq2WVSAWkOXRexN7Eh+VNp0kALn4dAvduzN3jSXsRcybDyRQ1X/z/8SSI+3jc2K2dBm5YRi+hkP8CgCgR8Q==}
 
-  '@barpraza/service-kit@0.12.0':
-    resolution: {integrity: sha512-Mm/Km2pyhqTUmRGFX6CXleVC/G26JaXiJ+J/lrxsoWTubB0Mn/l6+GyyYQweT2otAcYXHbg88hk/HD4S26LCIA==}
+  '@barpraza/service-kit@0.12.3':
+    resolution: {integrity: sha512-2Dtcg1gw70nJdZchezfzC2y59zNLJB30Jxpt4ovyUH4ZKxsgJFSHPSIeZlTXLfuHY84QpJmJFAq7eRaZQAHWyQ==}
     hasBin: true
 
-  '@barpraza/service-kit@0.12.2':
-    resolution: {integrity: sha512-OV+4RS8Rooxreezuf+QsZ8bvKpVB9+pSdndBgdpgpA8MAUcsdMw5cGUvslBxRfuz3teNd7KnYqsX0BnpsPF9Kw==}
-    hasBin: true
-
-  '@barpraza/testing@0.5.64':
-    resolution: {integrity: sha512-gCuM+PsQXDUK2E8nKwhkkC8WTZK3fmD/PxUWk36KFR55pOmDptqZWmEtuK6nOeJ1lVYemsNDnKf8UDMS0yW7XQ==}
+  '@barpraza/testing@0.5.65':
+    resolution: {integrity: sha512-aPv1Ma4n7AP6XkitelgnPRCHBqrBsYB2SrgVfF8ub3KoR83Ea8EOc9vgNPnIPWBrz2W9k3fb7WfuEvJr+7m4Hw==}
 
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
@@ -2489,13 +2485,13 @@ snapshots:
 
   '@balena/dockerignore@1.0.2': {}
 
-  '@barpraza/contracts@0.80.0':
+  '@barpraza/contracts@0.81.0':
     dependencies:
       zod: 4.6.7
 
-  '@barpraza/service-kit@0.12.0(@types/node@26.6.6)':
+  '@barpraza/service-kit@0.12.3(@types/node@26.6.6)':
     dependencies:
-      '@barpraza/contracts': 0.80.0
+      '@barpraza/contracts': 0.81.0
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/exporter-logs-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-metrics-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
@@ -2521,38 +2517,10 @@ snapshots:
       - '@types/node'
       - supports-color
 
-  '@barpraza/service-kit@0.12.2(@types/node@26.6.6)':
+  '@barpraza/testing@0.5.65(@types/node@26.6.6)(bare-buffer@3.7.3)':
     dependencies:
-      '@barpraza/contracts': 0.80.0
-      '@opentelemetry/api': 1.10.0
-      '@opentelemetry/exporter-logs-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/exporter-metrics-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/exporter-trace-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-express': 0.73.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-mysql2': 0.71.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-logs': 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-metrics': 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-node': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-trace-base': 2.12.0(@opentelemetry/api@1.10.0)
-      amqplib: 2.4.1
-      express: 5.3.0
-      helmet: 8.3.0
-      ioredis: 6.0.0
-      jose: 6.2.18
-      mysql2: 3.25.0(@types/node@26.6.6)
-      pino: 10.4.0
-      pino-http: 11.0.0
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@types/node'
-      - supports-color
-
-  '@barpraza/testing@0.5.64(@types/node@26.6.6)(bare-buffer@3.7.3)':
-    dependencies:
-      '@barpraza/contracts': 0.80.0
-      '@barpraza/service-kit': 0.12.0(@types/node@26.6.6)
+      '@barpraza/contracts': 0.81.0
+      '@barpraza/service-kit': 0.12.3(@types/node@26.6.6)
       '@testcontainers/mysql': 12.2.2(bare-buffer@3.7.3)
       '@testcontainers/rabbitmq': 12.2.2(bare-buffer@3.7.3)
       ajv: 8.20.0

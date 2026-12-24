@@ -118,6 +118,12 @@ export function registerReservationRoutes(app: Express, deps: ReservationRouteDe
     else res.json(await reservations.day(date.data));
   });
 
+  app.get('/api/v1/reservations/week', ...staff, async (req, res) => {
+    const date = day.safeParse(req.query['date']);
+    if (!date.success) refuse(res, 422, 'validation_error', 'Send a date');
+    else res.json(await reservations.week(date.data));
+  });
+
   app.post(
     '/api/v1/reservations/manual',
     ...staff,

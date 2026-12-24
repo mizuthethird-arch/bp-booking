@@ -32,3 +32,9 @@ export function businessDay(date: string): { from: Date; to: Date } {
   const start = `0${String(DAY_STARTS_AT_HOUR)}:00`;
   return { from: madridInstant(date, start), to: madridInstant(shiftDate(date, 1), start) };
 }
+
+/** The seven dates of the week of a date, Monday first. */
+export function weekOf(date: string): string[] {
+  const daysSinceMonday = (new Date(date).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) => shiftDate(date, index - daysSinceMonday));
+}

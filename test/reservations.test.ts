@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { SendMessage } from '../src/infrastructure/notify-client.js';
 import { VenueUnavailable } from '../src/infrastructure/venue-client.js';
 import { NOW, TONIGHT_AT_9 } from './fixtures.js';
-import { testServices, type Fakes } from './helpers.js';
+import { testServices, VENUE_ID, type Fakes } from './helpers.js';
 import { startBooking, type Booking } from './setup.js';
 
 const TODAY = '2027-01-08';
@@ -271,6 +271,164 @@ describe('the reservations of the staff', () => {
       'csrf',
     );
     expectRefusal(await guest.post('/api/v1/reservations/manual').set('Cookie', mine).send(CALL), 403, 'csrf');
+  });
+});
+
+describe('GET /reservations/week', () => {
+  interface WeekDay {
+    date: string;
+    count: number;
+    pending: number;
+    people: number;
+    items: { name: string }[];
+  }
+  const PATH = '/api/v1/reservations/week';
+  const week = async (query: object = { date: TODAY }) => (await booking.staff()).get(PATH).query(query);
+  const store = async (name: string, starts_at: string, changes: object = {}) => {
+    const row = {
+      id: randomUUID(),
+      venue_id: VENUE_ID,
+      status: 'confirmed',
+      name,
+      party_size: 2,
+      starts_at: new Date(starts_at),
+      zone: 'any',
+      source: 'phone',
+      locale: 'es',
+      sends_sms: false,
+      created_at: NOW,
+      ...changes,
+    };
+    await booking.pool.query('INSERT INTO reservations SET ?', [row]);
+    return row.id;
+  };
+  const namesByDay = (res: Response) =>
+    Object.fromEntries(
+      (res.body.days as WeekDay[])
+        .filter(({ items }) => items.length > 0)
+        .map(({ date, items }) => [date, items.map(({ name }) => name)]),
+    );
+
+  it('gives seven days from Monday to Sunday, also without reservations', async () => {
+    const res = await week();
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expectMatchesOpenApi(res, 'booking', 'getReservationsWeek');
+    const dates = ['04', '05', '06', '07', '08', '09', '10'].map((day) => `2027-01-${day}`);
+    expect(res.body).toEqual({
+      from: '2027-01-04',
+      to: '2027-01-10',
+      capacity: 10,
+      days: dates.map((date) => ({ date, count: 0, pending: 0, people: 0, items: [] })),
+    });
+  });
+
+  it('gives the same week for any of its days', async () => {
+    await store('Ana', TONIGHT_AT_9);
+    const friday = await week();
+    for (const date of ['2027-01-04', '2027-01-10']) expect((await week({ date })).body).toEqual(friday.body);
+    expect(namesByDay(await week({ date: '2027-01-11' }))).toEqual({});
+  });
+
+  it('counts who is coming and lists every status by time', async () => {
+    await store('Tarde', '2027-01-09T00:00:00.000Z', { status: 'seated', party_size: 3 });
+    await store('Ausente', '2027-01-08T21:00:00.000Z', { status: 'no_show' });
+    await store('Pendiente', '2027-01-08T19:00:00.000Z', { status: 'pending', party_size: 4 });
+    await store('Cancelada', '2027-01-08T19:30:00.000Z', { status: 'cancelled' });
+    await store('Confirmada', TONIGHT_AT_9);
+    const res = await week();
+    expectMatchesOpenApi(res, 'booking', 'getReservationsWeek');
+    const friday = (res.body.days as WeekDay[])[4];
+    expect(friday).toMatchObject({ date: TODAY, count: 3, pending: 1, people: 9 });
+    expect(namesByDay(res)).toEqual({ [TODAY]: ['Pendiente', 'Cancelada', 'Confirmada', 'Ausente', 'Tarde'] });
+  });
+
+  it('never gives the phone or the note', async () => {
+    const id = await store('Ana', TONIGHT_AT_9, { phone: '+34600123456', note: 'Con carrito', table_label: 'T4' });
+    const res = await week();
+    expect((res.body.days as WeekDay[])[4]?.items).toEqual([
+      { id, status: 'confirmed', name: 'Ana', party_size: 2, starts_at: TONIGHT_AT_9 },
+    ]);
+  });
+
+  it.each([
+    {
+      name: 'a normal week',
+      date: '2027-01-08',
+      before: '2027-01-04T03:59:00.000Z',
+      monday: { date: '2027-01-04', at: '2027-01-04T04:00:00.000Z' },
+      saturday: { date: '2027-01-09', at: '2027-01-10T03:59:00.000Z' },
+      sunday: { date: '2027-01-10', at: '2027-01-10T04:00:00.000Z' },
+      night: '2027-01-11T01:00:00.000Z',
+      after: '2027-01-11T04:00:00.000Z',
+    },
+    {
+      name: 'the week over the end of the year',
+      date: '2027-01-01',
+      before: '2026-12-28T03:59:00.000Z',
+      monday: { date: '2026-12-28', at: '2026-12-28T04:00:00.000Z' },
+      saturday: { date: '2027-01-02', at: '2027-01-03T03:59:00.000Z' },
+      sunday: { date: '2027-01-03', at: '2027-01-03T04:00:00.000Z' },
+      night: '2027-01-04T01:00:00.000Z',
+      after: '2027-01-04T04:00:00.000Z',
+    },
+    {
+      name: 'the week of the clock change in March',
+      date: '2027-03-28',
+      before: '2027-03-22T03:59:00.000Z',
+      monday: { date: '2027-03-22', at: '2027-03-22T04:00:00.000Z' },
+      saturday: { date: '2027-03-27', at: '2027-03-28T02:59:00.000Z' },
+      sunday: { date: '2027-03-28', at: '2027-03-28T03:00:00.000Z' },
+      night: '2027-03-29T00:00:00.000Z',
+      after: '2027-03-29T03:00:00.000Z',
+    },
+    {
+      name: 'the week of the clock change in October',
+      date: '2027-10-31',
+      before: '2027-10-25T02:59:00.000Z',
+      monday: { date: '2027-10-25', at: '2027-10-25T03:00:00.000Z' },
+      saturday: { date: '2027-10-30', at: '2027-10-31T03:59:00.000Z' },
+      sunday: { date: '2027-10-31', at: '2027-10-31T04:00:00.000Z' },
+      night: '2027-11-01T01:00:00.000Z',
+      after: '2027-11-01T04:00:00.000Z',
+    },
+  ])('starts every day at 05:00 in $name', async ({ date, before, monday, saturday, sunday, night, after }) => {
+    await store('Antes', before);
+    await store('Lunes', monday.at);
+    await store('Sábado', saturday.at);
+    await store('Domingo', sunday.at);
+    await store('Lunes a las 02:00', night);
+    await store('Después', after);
+    const res = await week({ date });
+    expectMatchesOpenApi(res, 'booking', 'getReservationsWeek');
+    expect(res.body).toMatchObject({ from: monday.date, to: sunday.date });
+    expect(res.body.days).toHaveLength(7);
+    expect(namesByDay(res)).toEqual({
+      [monday.date]: ['Lunes'],
+      [saturday.date]: ['Sábado'],
+      [sunday.date]: ['Domingo', 'Lunes a las 02:00'],
+    });
+  });
+
+  it.each([{}, { date: '' }, { date: 'hoy' }, { date: '2027-02-30' }])('answers 422 to %j', async (query) => {
+    const res = await week(query);
+    expectRefusal(res, 422, 'validation_error');
+    expectMatchesOpenApi(res, 'booking', 'getReservationsWeek');
+  });
+
+  it('needs a session with reservations.manage of this venue, and shows only its reservations', async () => {
+    await store('Ajena', TONIGHT_AT_9, { venue_id: randomUUID() });
+    expect(namesByDay(await week())).toEqual({});
+    const read = (cookie = '') => booking.guest().get(PATH).query({ date: TODAY }).set('Cookie', cookie);
+    const nobody = await read();
+    expect(nobody.status).toBe(401);
+    expectMatchesOpenApi(nobody, 'booking', 'getReservationsWeek');
+    const elsewhere = await booking.cookie(['reservations.manage'], { venue_id: randomUUID() });
+    for (const cookie of [await booking.cookie(['orders.view']), elsewhere]) {
+      const res = await read(cookie);
+      expect(res.status).toBe(403);
+      expectMatchesOpenApi(res, 'booking', 'getReservationsWeek');
+    }
   });
 });
 
