@@ -86,6 +86,10 @@ describe('the booking.events consumer', () => {
     await publish('customer.erasure_requested', 'customers', { ...request, customer_id: null });
     await publish('customer.erasure_requested', 'customers', { ...request, customer_id: ANA });
     await vi.waitFor(async () => expect(await waiting()).toEqual([BEA]), 10_000);
+    const [replies] = await db.pool.query<RowDataPacket[]>("SELECT payload FROM outbox WHERE type = 'erasure.done'");
+    expect(replies.map((row) => (row['payload'] as { data: object }).data)).toEqual(
+      Array(2).fill({ request_id: request.request_id, service: 'booking' }),
+    );
     expect(onError).not.toHaveBeenCalled();
   });
 });

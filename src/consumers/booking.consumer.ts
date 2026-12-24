@@ -1,4 +1,4 @@
-import { consume, type Broker, type Consumer, type DbPool } from '@barpraza/service-kit';
+import { consume, createOutbox, type Broker, type Consumer, type DbPool } from '@barpraza/service-kit';
 import type { WaitlistService } from '../application/waitlist.service.js';
 import { deleteCustomerEntries } from '../infrastructure/waitlist.repository.js';
 
@@ -19,8 +19,12 @@ export function consumeBookingEvents(deps: {
     bindings: BOOKING_BINDINGS,
     handler: async (event, tx) => {
       if (event.type === 'venue.status') return deps.waitlist.notifyIfOpen();
-      const { customer_id } = event.data as { customer_id: string | null };
+      const { customer_id, request_id } = event.data as { customer_id: string | null; request_id: string };
       if (customer_id !== null) await deleteCustomerEntries(tx, customer_id);
+      await createOutbox({ producer: 'booking', venueId: event.venue_id }).enqueue(tx, 'erasure.done', {
+        request_id,
+        service: 'booking',
+      });
     },
     onError: deps.onError,
   });

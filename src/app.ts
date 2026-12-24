@@ -1,6 +1,7 @@
 import { createService, pingBroker, pingDb, type Broker, type createAuth, type DbPool } from '@barpraza/service-kit';
 import type { Express } from 'express';
 import type { Logger } from 'pino';
+import { registerCustomerDataRoutes } from './http/customer-data.js';
 import { registerReservationRoutes, type ReservationRouteDeps } from './http/reservations.js';
 import { registerRsvpRoutes, type RsvpRouteDeps } from './http/rsvps.js';
 import { registerTableQrRoutes, type TableQrRouteDeps } from './http/table-qr.js';
@@ -17,7 +18,7 @@ export interface AppDeps extends Omit<RouteDeps, 'auth'> {
   broker: Broker;
 }
 
-/** Builds bp-booking: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the table QR, the reservations, the event sign-ups and the waitlist. */
+/** Builds bp-booking: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the table QR, the reservations, the event sign-ups, the waitlist and the data of a customer for the export. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -29,6 +30,7 @@ export function buildApp(deps: AppDeps): Express {
       registerReservationRoutes(app, deps);
       registerRsvpRoutes(app, deps);
       registerWaitlistRoutes(app, deps);
+      registerCustomerDataRoutes(app, deps);
       app.use(unavailableErrors);
     },
   });
