@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { testApp } from './helpers.js';
 
 const auth = createAuth({ jwksUrl: 'http://identity.test/jwks', issuer: 'https://identity.test' });
-const app = (query: () => Promise<unknown>) =>
-  testApp(auth, { query } as unknown as DbPool, () => Promise.resolve(null));
+const app = (query: () => Promise<unknown>) => testApp(auth, { query } as unknown as DbPool);
 
 describe('/readyz', () => {
   it('is ok when the database and the broker answer', async () => {

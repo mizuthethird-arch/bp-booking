@@ -35,7 +35,7 @@ beforeEach(async () => {
     .mockImplementation((id) => Promise.resolve({ id, label: '4', zone_name: 'Terraza', is_active: true }));
 });
 
-const app = () => testApp(identity.auth, db.pool, readTable);
+const app = () => testApp(identity.auth, db.pool, { readTable });
 const service = () => createTableQrService({ pool: db.pool, readTable, publicSiteUrl: PUBLIC_SITE_URL });
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const venueDown = () => readTable.mockRejectedValue(new VenueUnavailable());
@@ -318,7 +318,7 @@ describe('a malformed token', () => {
   it.each(malformed)('is 404 without touching the database: %s', async (token) => {
     const unused = vi.fn().mockRejectedValue(new Error('the database was asked'));
     const pool = { query: unused, execute: unused, getConnection: unused } as unknown as DbPool;
-    const server = testApp(identity.auth, pool, readTable);
+    const server = testApp(identity.auth, pool, { readTable });
     const service = await identity.signService('qr.resolve');
     expectRefusal(await request(server).get(`/api/v1/qr/${token}`), 404, 'not_found');
     const internal = await request(server).get(`/internal/qr/${token}`).set('Authorization', `Bearer ${service}`);
@@ -355,7 +355,10 @@ describe('who may use GET /internal/qr/:token', () => {
 describe('the limit of public reads', () => {
   it('stops one address, not another one and not the internal route', async () => {
     const rule = { name: 'qr-read-ip', limit: 1, windowMs: 60_000, key: byIp };
-    const server = testApp(identity.auth, db.pool, readTable, rateLimit(createMemoryStore(), [rule]));
+    const server = testApp(identity.auth, db.pool, {
+      readTable,
+      readLimit: rateLimit(createMemoryStore(), [rule]),
+    });
     const token = await rotated();
     const read = (ip: string) => request(server).get(`/api/v1/qr/${token}`).set('X-Forwarded-For', ip);
     expect((await read('10.0.0.1')).status).toBe(200);
@@ -373,7 +376,10 @@ describe('the limit of public reads', () => {
 
   it('also counts guesses, so tokens cannot be tried without end', async () => {
     const rule = { name: 'qr-read-ip', limit: 1, windowMs: 60_000, key: byIp };
-    const server = testApp(identity.auth, db.pool, readTable, rateLimit(createMemoryStore(), [rule]));
+    const server = testApp(identity.auth, db.pool, {
+      readTable,
+      readLimit: rateLimit(createMemoryStore(), [rule]),
+    });
     expect((await request(server).get('/api/v1/qr/nope')).status).toBe(404);
     expect((await request(server).get(`/api/v1/qr/${await rotated()}`)).status).toBe(429);
   });
