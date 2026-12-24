@@ -10,8 +10,6 @@ const base = {
   RABBITMQ_URL: 'amqp://booking:booking@rabbitmq:5672/bp',
   VENUE_URL: 'http://venue:3000',
   IDENTITY_URL: 'http://identity:3000',
-  CONTENT_URL: 'http://content:3000',
-  NOTIFY_URL: 'http://notify:3000',
   SERVICE_CLIENT_SECRET: 'client-secret',
   PUBLIC_SITE_URL: 'https://public.bp.localhost',
   VALKEY_URL: 'redis://valkey:6379',
@@ -26,6 +24,8 @@ describe('loadBookingConfig', () => {
     expect(config).toMatchObject({
       VENUE_URL: 'http://venue:3000',
       IDENTITY_URL: 'http://identity:3000',
+      CONTENT_URL: 'http://content:3000',
+      NOTIFY_URL: 'http://notify:3000',
       SERVICE_CLIENT_SECRET: 'client-secret',
       PUBLIC_SITE_URL: 'https://public.bp.localhost',
       VENUE_ID: '11111111-1111-1111-1111-111111111111',
@@ -47,8 +47,6 @@ describe('loadBookingConfig', () => {
   it.each([
     'VENUE_URL',
     'IDENTITY_URL',
-    'CONTENT_URL',
-    'NOTIFY_URL',
     'SERVICE_CLIENT_SECRET',
     'PUBLIC_SITE_URL',
     'VALKEY_URL',
