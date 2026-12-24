@@ -24,12 +24,17 @@ describe('loadBookingConfig', () => {
     expect(config).toMatchObject({
       VENUE_URL: 'http://venue:3000',
       IDENTITY_URL: 'http://identity:3000',
+      CONTENT_URL: 'http://content:3000',
+      NOTIFY_URL: 'http://notify:3000',
       SERVICE_CLIENT_SECRET: 'client-secret',
       PUBLIC_SITE_URL: 'https://public.bp.localhost',
       VENUE_ID: '11111111-1111-1111-1111-111111111111',
       STAFF_COOKIE: '__Host-bp_s_at',
       CSRF_COOKIE: '__Host-bp_csrf',
+      CUSTOMER_COOKIE: '__Host-bp_c_at',
       QR_READS_PER_IP_PER_MINUTE: 60,
+      BOOKING_WRITES_PER_IP_PER_MINUTE: 10,
+      RESERVATION_CAPACITY: 60,
     });
     expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://other.localhost']);
   });

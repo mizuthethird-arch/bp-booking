@@ -1,12 +1,10 @@
 import { AppError, type createAuth, type StaffIdentity } from '@barpraza/service-kit';
-import type { ErrorRequestHandler, Express, RequestHandler, Response } from 'express';
+import type { Express, RequestHandler, Response } from 'express';
 import type { TableQrService } from '../application/table-qr.service.js';
-import { VenueUnavailable } from '../infrastructure/venue-client.js';
-import { refuse } from './body.js';
+import { noStore, refuse } from './body.js';
 import { requireCsrf, type CsrfOptions } from './csrf.js';
 
 const TOKEN = /^[0-9a-f]{32}$/;
-const RETRY_SECONDS = '5';
 
 export interface TableQrRouteDeps {
   qr: TableQrService;
@@ -17,23 +15,9 @@ export interface TableQrRouteDeps {
   venueId: string;
 }
 
-const noStore: RequestHandler = (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-};
-
 const refuseCookies: RequestHandler = (req, _res, next) => {
   if (req.headers.cookie !== undefined) throw new AppError('forbidden', 'Forbidden');
   next();
-};
-
-const venueErrors: ErrorRequestHandler = (error, _req, res, next) => {
-  if (!(error instanceof VenueUnavailable)) {
-    next(error);
-    return;
-  }
-  res.setHeader('Retry-After', RETRY_SECONDS);
-  refuse(res, 503, 'venue_unavailable', 'The table cannot be checked now');
 };
 
 const notFound = (res: Response, message: string): void => refuse(res, 404, 'not_found', message);
@@ -64,5 +48,4 @@ export function registerTableQrRoutes(app: Express, deps: TableQrRouteDeps): voi
   );
   app.get('/api/v1/qr/:token', noStore, deps.readLimit, readTable);
   app.get('/internal/qr/:token', noStore, refuseCookies, auth.requireService('qr.resolve'), readTable);
-  app.use(venueErrors);
 }
