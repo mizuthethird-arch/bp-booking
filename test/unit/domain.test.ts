@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../../src/domain/capacity.js';
-import { businessDate, businessDay, madridClock, madridInstant, shiftDate } from '../../src/domain/clock.js';
+import { businessDate, businessDay, madridClock, madridInstant, shiftDate, weekOf } from '../../src/domain/clock.js';
 import { maskContact, normalizePhone, parseContact } from '../../src/domain/contact.js';
 import { isOpenAt, slotsOf, type OpeningRules } from '../../src/domain/opening.js';
 
@@ -43,6 +43,20 @@ describe('the Madrid clock', () => {
 
   it('counts days over the end of a month', () => {
     expect([shiftDate('2027-01-31', 1), shiftDate('2027-01-01', -1)]).toEqual(['2027-02-01', '2026-12-31']);
+  });
+
+  it.each([
+    ['2027-01-04', '2027-01-04', '2027-01-10'],
+    ['2027-01-08', '2027-01-04', '2027-01-10'],
+    ['2027-01-10', '2027-01-04', '2027-01-10'],
+    ['2027-01-01', '2026-12-28', '2027-01-03'],
+    ['2027-03-28', '2027-03-22', '2027-03-28'],
+    ['2027-10-31', '2027-10-25', '2027-10-31'],
+    ['2028-02-29', '2028-02-28', '2028-03-05'],
+  ])('the week of %s goes from %s to %s', (date, monday, sunday) => {
+    const week = weekOf(date);
+    expect(week).toEqual([0, 1, 2, 3, 4, 5, 6].map((days) => shiftDate(monday, days)));
+    expect(week.at(-1)).toBe(sunday);
   });
 });
 

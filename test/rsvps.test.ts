@@ -111,3 +111,61 @@ describe('the sign-up to an event', () => {
     expect(res.body).toMatchObject({ going: 2, items: [{ name: 'Ana', party_size: 2 }] });
   });
 });
+
+describe('GET /events/:id/rsvps?format=csv', () => {
+  const HEADER = 'Nombre,Personas,Respondió\r\n';
+  const PATH = `/api/v1/events/${EVENT}/rsvps`;
+  const list = async (query: object = { format: 'csv' }) => (await booking.staff()).get(PATH).query(query);
+  const at = (time: string): Partial<Fakes> => ({ ...event({ capacity: null }), now: () => new Date(time) });
+
+  it('downloads the people in the order of the list, with the time in Madrid and no ids', async () => {
+    await signUp({ name: 'Begoña' }, at('2026-07-01T22:30:00.000Z'));
+    await signUp({ name: 'Luis', party_size: 3 }, at('2027-01-08T11:00:00.000Z'));
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.headers).toMatchObject({
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': 'attachment; filename="asistentes.csv"',
+      'cache-control': 'no-store',
+    });
+    expect(res.text).toBe(`${HEADER}Luis,3,2027-01-08 12:00\r\nBegoña,2,2026-07-02 00:30\r\n`);
+  });
+
+  it('gives only the header when nobody signed up', async () => {
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.text).toBe(HEADER);
+  });
+
+  it.each([
+    ['=HYPERLINK("http://x.test";"Ana")', `"'=HYPERLINK(""http://x.test"";""Ana"")"`],
+    ['＝1+1', "'＝1+1"],
+    ['Ana\r\n=1+1,2', '"Ana\r\n=1+1,2"'],
+  ])('makes the name %j safe for a spreadsheet', async (name, cell) => {
+    expect((await signUp({ name })).status).toBe(201);
+    expect((await list()).text).toBe(`${HEADER}${cell},2,2027-01-08 12:00\r\n`);
+  });
+
+  it('stays JSON without a format or with json', async () => {
+    await signUp();
+    const plain = await list({});
+    const json = await list({ format: 'json' });
+    expectMatchesOpenApi(json, 'booking', 'getEventsByIdRsvps');
+    expect(json.body).toMatchObject({ going: 2, items: [{ name: 'Ana', party_size: 2 }] });
+    expect(json.body).toEqual(plain.body);
+  });
+
+  it('answers 422 to another format', async () => {
+    const res = await list({ format: 'xml' });
+    expect(code(res)).toEqual([422, 'validation_error']);
+    expectMatchesOpenApi(res, 'booking', 'getEventsByIdRsvps');
+  });
+
+  it('needs a session with reservations.manage of this venue', async () => {
+    const read = (cookie = '') => booking.guest().get(PATH).query({ format: 'csv' }).set('Cookie', cookie);
+    expect((await read()).status).toBe(401);
+    expect((await read(await booking.cookie(['orders.view']))).status).toBe(403);
+    const elsewhere = await booking.cookie(['reservations.manage'], { venue_id: randomUUID() });
+    expect((await read(elsewhere)).status).toBe(403);
+  });
+});

@@ -2,6 +2,8 @@ import { idempotent, type createAuth, type DbPool } from '@barpraza/service-kit'
 import type { Express, RequestHandler } from 'express';
 import { z } from 'zod';
 import type { RsvpsService } from '../application/rsvps.service.js';
+import { madridClock } from '../domain/clock.js';
+import { toCsv } from '../domain/csv.js';
 import { noStore, refusal, refuse, requireBody } from './body.js';
 import { retryOnDeadlock } from './deadlock.js';
 import { requireVenue } from './own-venue.js';
@@ -19,6 +21,8 @@ const rsvpInput = z.strictObject({
   name: z.string().trim().min(1).max(80),
   party_size: z.number().int().min(1).max(8),
 });
+
+const listFormat = z.enum(['json', 'csv']).default('json');
 
 const REFUSALS = {
   not_found: { status: 404, message: 'No open event has this id' },
@@ -60,6 +64,21 @@ export function registerRsvpRoutes(
   });
 
   app.get('/api/v1/events/:id/rsvps', ...staff, async (req, res) => {
-    res.json(await rsvps.people(String(req.params['id'])));
+    const format = listFormat.safeParse(req.query['format']);
+    if (!format.success) {
+      refuse(res, 422, 'validation_error', 'Send json or csv as the format');
+      return;
+    }
+    const list = await rsvps.people(String(req.params['id']));
+    if (format.data === 'json') {
+      res.json(list);
+      return;
+    }
+    const rows = list.items.map(({ name, party_size, created_at }) => {
+      const { date, time } = madridClock(new Date(created_at));
+      return [name, String(party_size), `${date} ${time}`];
+    });
+    res.setHeader('Content-Disposition', 'attachment; filename="asistentes.csv"');
+    res.type('text/csv; charset=utf-8').send(toCsv([['Nombre', 'Personas', 'Respondió'], ...rows]));
   });
 }
